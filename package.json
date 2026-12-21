@@ -4,6 +4,7 @@
   "scripts": {
     "lint": "eslint",
     "build": "tsc",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "prepare": "npm run build && ncc build build/index.js -o dist --source-map --license licenses.txt",
     "test": "node --experimental-vm-modules node_modules/.bin/jest",
     "all": "npm run lint && npm run prepare && npm run test"
@@ -14,19 +15,20 @@
     "js-yaml": "^5.6.0"
   },
   "devDependencies": {
+    "@semantic-release/exec": "8.0.0",
+    "@semantic-release/git": "12.0.0",
+    "@semantic-release/release-notes-generator": "15.0.1",
+    "@swc/core": "^1.16.32",
+    "@swc/jest": "^0.2.39",
     "@types/jest": "^30.0.0",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^26.6.12",
     "@vercel/ncc": "^0.45.1",
+    "conventional-changelog-conventionalcommits": "9.3.1",
     "eslint": "^10.17.0",
     "jest": "^30.5.2",
     "nock": "^15.0.7",
-    "ts-jest": "^29.4.15",
-    "typescript": "^7.1.2",
-    "@semantic-release/exec": "8.0.0",
-    "@semantic-release/git": "12.0.0",
-    "@semantic-release/release-notes-generator": "15.0.1",
-    "conventional-changelog-conventionalcommits": "9.3.1"
+    "typescript": "^7.1.2"
   },
   "jest": {
     "testEnvironment": "node",
@@ -38,10 +40,14 @@
     ],
     "transform": {
       "^.+\\.ts$": [
-        "ts-jest",
+        "@swc/jest",
         {
-          "useESM": true,
-          "tsconfig": "tsconfig.test.json"
+          "jsc": {
+            "target": "es2022",
+            "parser": {
+              "syntax": "typescript"
+            }
+          }
         }
       ]
     }
