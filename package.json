@@ -12,7 +12,7 @@
   "dependencies": {
     "@actions/core": "^3.0.1",
     "axios": "^1.22.0",
-    "js-yaml": "^5.6.0"
+    "js-yaml": "^5.6.1"
   },
   "devDependencies": {
     "@semantic-release/exec": "8.0.0",
