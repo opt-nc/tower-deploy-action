@@ -24,7 +24,7 @@
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^26.6.12",
     "@vercel/ncc": "^0.45.1",
-    "conventional-changelog-conventionalcommits": "9.3.1",
+    "conventional-changelog-conventionalcommits": "10.4.3",
     "eslint": "^10.17.0",
     "jest": "^30.5.2",
     "nock": "^15.0.7",
