@@ -13760,7 +13760,7 @@ axios.default = axios;
 ;// external "timers/promises"
 const promises_namespaceObject = require("timers/promises");
 ;// ./node_modules/js-yaml/dist/js-yaml.mjs
-/*! js-yaml 5.6.1 https://github.com/nodeca/js-yaml @license MIT */
+/*! js-yaml 5.6.2 https://github.com/nodeca/js-yaml @license MIT */
 //#region src/tag.ts
 /**
 * Returned by a scalar resolver when the source does not match its tag.
@@ -15183,8 +15183,11 @@ function getDoubleQuotedValue(input, start, end) {
 			result += input.slice(captureStart, position);
 			position++;
 			const escaped = input.charCodeAt(position);
-			if (escaped === 10 || escaped === 13) position = skipFoldedBreaks(input, position, end).position;
-			else if (escaped < 256 && simpleEscapeCheck[escaped]) {
+			if (escaped === 10 || escaped === 13) {
+				const fold = skipFoldedBreaks(input, position, end);
+				result += "\n".repeat(fold.breaks - 1);
+				position = fold.position;
+			} else if (escaped < 256 && simpleEscapeCheck[escaped]) {
 				result += simpleEscapeMap[escaped];
 				position++;
 			} else {
@@ -16424,12 +16427,13 @@ function readDocument(state) {
 * @category Events
 */
 function parseEvents(input, options) {
-	const length = input.length;
+	const nullpos = input.indexOf("\0");
+	if (nullpos !== -1) YAMLException.throwAt(input, nullpos, "null byte is not allowed in input", options?.filename);
 	const state = {
 		...DEFAULT_PARSER_OPTIONS,
 		...options,
-		input: `${input}\0`,
-		length,
+		input: [input, "\0"].join(""),
+		length: input.length,
 		position: 0,
 		line: 0,
 		lineStart: 0,
@@ -16440,8 +16444,6 @@ function parseEvents(input, options) {
 		tagHandlers: Object.create(null),
 		events: []
 	};
-	const nullpos = input.indexOf("\0");
-	if (nullpos !== -1) YAMLException.throwAt(input, nullpos, "null byte is not allowed in input", state.filename);
 	while (state.position < state.length) {
 		skipByteOrderMark(state);
 		skipSeparationSpace(state, true);
@@ -17880,6 +17882,38 @@ function promisify(fn) {
 }
 exports["default"] = promisify;
 //# sourceMappingURL=promisify.js.map
+
+/***/ },
+
+/***/ 1491
+(module) {
+
+"use strict";
+
+
+// eslint-disable-next-line no-extra-parens, no-empty-function
+const cached = /** @type {import('.').AsyncFunctionConstructor} */ (async function () {}.constructor);
+
+/** @type {import('.')} */
+module.exports = () => cached;
+
+
+
+/***/ },
+
+/***/ 36
+(module) {
+
+"use strict";
+
+
+// eslint-disable-next-line no-extra-parens, no-empty-function
+const cached = /** @type {import('.').AsyncGeneratorFunctionConstructor} */ (async function* () {}.constructor);
+
+/** @type {import('.')} */
+module.exports = () => cached;
+
+
 
 /***/ },
 
@@ -20527,7 +20561,8 @@ function isURL(value) {
 }
 
 function escapeRegex(regex) {
-  return regex.replace(/[[\]\\/()*+?.^$|]/g, "\\$&");
+  // As per https://tc39.es/proposal-regexp-modifiers/#prod-SyntaxCharacter
+  return regex.replace(/[\^$\\.*+?()[\]{}|]/g, "\\$&");
 }
 
 // Exports
@@ -20559,6 +20594,17 @@ var hasOwn = __nccwpck_require__(4076);
 var populate = __nccwpck_require__(1835);
 
 /**
+ * Escape CR and LF, so a value can not break out of its header line to inject
+ * headers or smuggle additional parts.
+ *
+ * @param {string} str - the value to escape
+ * @returns {string} the escaped value
+ */
+function escapeLineBreaks(str) {
+  return String(str).replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+}
+
+/**
  * Escape CR, LF, and `"` in a multipart `name`/`filename` parameter, so a field
  * name or filename can not break out of its header line to inject headers or
  * smuggle additional parts. Matches the WHATWG HTML multipart/form-data encoding.
@@ -20567,7 +20613,7 @@ var populate = __nccwpck_require__(1835);
  * @returns {string} the escaped value
  */
 function escapeHeaderParam(str) {
-  return String(str).replace(/\r/g, '%0D').replace(/\n/g, '%0A').replace(/"/g, '%22');
+  return escapeLineBreaks(str).replace(/"/g, '%22');
 }
 
 /**
@@ -20762,7 +20808,8 @@ FormData.prototype._multiPartHeader = function (field, value, options) {
 
       // add non-empty headers.
       if (header.length) {
-        contents += prop + ': ' + header.join('; ') + FormData.LINE_BREAK;
+        // escape the joined line, so CR/LF from any source (`contentType`, an http response, `header` objects) can't inject headers or smuggle parts
+        contents += escapeLineBreaks(prop + ': ' + header.join('; ')) + FormData.LINE_BREAK;
       }
     }
   }
@@ -21174,13 +21221,29 @@ module.exports = Function.prototype.bind || implementation;
 
 /***/ },
 
+/***/ 7228
+(module) {
+
+"use strict";
+
+
+// eslint-disable-next-line no-extra-parens, no-empty-function
+const cached = /** @type {GeneratorFunctionConstructor} */ (function* () {}.constructor);
+
+/** @type {import('.')} */
+module.exports = () => cached;
+
+
+
+/***/ },
+
 /***/ 470
 (module, __unused_webpack_exports, __nccwpck_require__) {
 
 "use strict";
 
 
-var undefined;
+var undefined; // eslint-disable-line no-unassigned-vars
 
 var $Object = __nccwpck_require__(5399);
 
@@ -21199,15 +21262,6 @@ var min = __nccwpck_require__(1017);
 var pow = __nccwpck_require__(6947);
 var round = __nccwpck_require__(2621);
 var sign = __nccwpck_require__(156);
-
-var $Function = Function;
-
-// eslint-disable-next-line consistent-return
-var getEvalledConstructor = function (expressionSyntax) {
-	try {
-		return $Function('"use strict"; return (' + expressionSyntax + ').constructor;')();
-	} catch (e) {}
-};
 
 var $gOPD = __nccwpck_require__(3170);
 var $defineProperty = __nccwpck_require__(9094);
@@ -21274,7 +21328,7 @@ var INTRINSICS = {
 	'%Float32Array%': typeof Float32Array === 'undefined' ? undefined : Float32Array,
 	'%Float64Array%': typeof Float64Array === 'undefined' ? undefined : Float64Array,
 	'%FinalizationRegistry%': typeof FinalizationRegistry === 'undefined' ? undefined : FinalizationRegistry,
-	'%Function%': $Function,
+	'%Function%': Function,
 	'%GeneratorFunction%': needsEval,
 	'%Int8Array%': typeof Int8Array === 'undefined' ? undefined : Int8Array,
 	'%Int16Array%': typeof Int16Array === 'undefined' ? undefined : Int16Array,
@@ -21340,14 +21394,18 @@ if (getProto) {
 	}
 }
 
+var getAsyncFunction = __nccwpck_require__(1491);
+var getGeneratorFunction = __nccwpck_require__(7228);
+var getAsyncGeneratorFunction = __nccwpck_require__(36);
+
 var doEval = function doEval(name) {
 	var value;
 	if (name === '%AsyncFunction%') {
-		value = getEvalledConstructor('async function () {}');
+		value = getAsyncFunction() || void undefined;
 	} else if (name === '%GeneratorFunction%') {
-		value = getEvalledConstructor('function* () {}');
+		value = getGeneratorFunction() || void undefined;
 	} else if (name === '%AsyncGeneratorFunction%') {
-		value = getEvalledConstructor('async function* () {}');
+		value = getAsyncGeneratorFunction() || void undefined;
 	} else if (name === '%AsyncGenerator%') {
 		var fn = doEval('%AsyncGeneratorFunction%');
 		if (fn) {
@@ -21489,7 +21547,7 @@ module.exports = function GetIntrinsic(name, allowMissing) {
 	var intrinsicBaseName = parts.length > 0 ? parts[0] : '';
 
 	var intrinsic = getBaseIntrinsic('%' + intrinsicBaseName + '%', allowMissing);
-	var intrinsicRealName = intrinsic.name;
+	var intrinsicRealName;
 	var value = intrinsic.value;
 	var skipFurtherCaching = false;
 
@@ -21535,11 +21593,12 @@ module.exports = function GetIntrinsic(name, allowMissing) {
 				// By convention, when a data property is converted to an accessor
 				// property to emulate a data property that does not suffer from
 				// the override mistake, that accessor's getter is marked with
-				// an `originalValue` property. Here, when we detect this, we
+				// an `originalValue` property (or, in node's `--frozen-intrinsics`,
+				// an own `value` property). Here, when we detect this, we
 				// uphold the illusion by pretending to see that original data
 				// property, i.e., returning the value rather than the getter
 				// itself.
-				if (isOwn && 'get' in desc && !('originalValue' in desc.get)) {
+				if (isOwn && 'get' in desc && !('originalValue' in desc.get) && !hasOwn(desc.get, 'value')) {
 					value = desc.get;
 				} else {
 					value = value[part];
@@ -21848,7 +21907,7 @@ class HttpsProxyAgent extends agent_base_1.Agent {
         // ALPN is supported by Node.js >= v5.
         // attempt to negotiate http/1.1 for proxy servers that support http/2
         if (this.secureProxy && !('ALPNProtocols' in proxy)) {
-            proxy.ALPNProtocols = ['http 1.1'];
+            proxy.ALPNProtocols = ['http/1.1'];
         }
         if (proxy.host && proxy.path) {
             // If both a `host` and `path` are specified then it's most likely
@@ -21912,6 +21971,15 @@ class HttpsProxyAgent extends agent_base_1.Agent {
                 }
                 return socket;
             }
+            // Only an error response can be passed on to the HTTP client below.
+            // For an `https:` target, the client expects a response from the
+            // target server over TLS, so replaying anything else (a redirect, a
+            // 2xx, or a 1xx followed by another response) would let the proxy
+            // answer in place of the server, without a certificate check.
+            if (opts.secureEndpoint && !isErrorStatus(statusCode)) {
+                socket.destroy();
+                throw new Error(`Unexpected proxy CONNECT response status: ${statusCode}`);
+            }
             // Some other status code that's not 200... need to re-play the HTTP
             // header "data" events onto the socket once the HTTP machinery is
             // attached so that the node core `http` can parse and handle the
@@ -21942,6 +22010,9 @@ class HttpsProxyAgent extends agent_base_1.Agent {
 exports["default"] = HttpsProxyAgent;
 function resume(socket) {
     socket.resume();
+}
+function isErrorStatus(statusCode) {
+    return statusCode >= 400 && statusCode <= 599;
 }
 function isDefaultPort(port, secure) {
     return Boolean((!secure && port === 80) || (secure && port === 443));
@@ -23871,6 +23942,9 @@ class StreamHandler extends AsyncResource {
     this.body = body
     this.onInfo = onInfo || null
     this.throwOnError = throwOnError || false
+    // Set once the factory's writable is tracked: from then on its lifecycle
+    // owns the callback, which must not be invoked from onError.
+    this.responseStarted = false
 
     if (util.isStream(body)) {
       body.on('error', (err) => {
@@ -23949,12 +24023,16 @@ class StreamHandler extends AsyncResource {
         }
 
         this.callback = null
-        this.runInAsyncScope(callback, null, err || null, { opaque, trailers })
+        if (callback) {
+          this.runInAsyncScope(callback, null, err || null, { opaque, trailers })
+        }
 
         if (err) {
           abort()
         }
       })
+
+      this.responseStarted = true
     }
 
     res.on('drain', resume)
@@ -23998,7 +24076,7 @@ class StreamHandler extends AsyncResource {
     if (res) {
       this.res = null
       util.destroy(res, err)
-    } else if (callback) {
+    } else if (callback && !this.responseStarted) {
       this.callback = null
       queueMicrotask(() => {
         this.runInAsyncScope(callback, null, err, { opaque })
@@ -27796,9 +27874,31 @@ class Parser {
   finish () {
     assert(currentParser === null)
     assert(this.ptr != null)
-    assert(!this.paused)
 
     const { llhttp } = this
+
+    // The peer closed the connection. If the body parser was paused by
+    // backpressure we must finish parsing before signalling EOF, otherwise
+    // llhttp_finish() would crash (it used to assert !paused) or report a
+    // half-parsed message. Backpressure is advisory here: onData keeps buffering
+    // delivered bytes into the response stream, so resume across pauses and
+    // drain whatever is still buffered on the socket. A Content-Length/chunked
+    // body reaches on_message_complete during execute(); an EOF-delimited body
+    // stays paused (its length is unknown) and is completed by llhttp_finish().
+    if (this.paused) {
+      let data
+      do {
+        llhttp.llhttp_resume(this.ptr)
+        this.paused = false
+        data = this.socket.read() || EMPTY_BUF
+        this.execute(data)
+      } while (this.paused && data.length > 0)
+
+      if (this.paused) {
+        llhttp.llhttp_resume(this.ptr)
+        this.paused = false
+      }
+    }
 
     let ret
 
@@ -30765,18 +30865,36 @@ class EnvHttpProxyAgent extends DispatcherBase {
 
     const { httpProxy, httpsProxy, noProxy, ...agentOpts } = opts
 
-    this[kNoProxyAgent] = new Agent(agentOpts)
+    // The environment picks the route (direct, NO_PROXY or proxied), so the
+    // TLS options for the target must apply on every route, merged the same
+    // way: field by field, `connect` over `requestTls` over `tls`. The direct
+    // Agent reads them from `connect` and `tls`, a ProxyAgent from
+    // `requestTls`. A `connect` function is a custom connector: it is used
+    // as-is on direct routes and cannot be applied to the target of a proxy.
+    const { connect, tls, requestTls } = agentOpts
+    const connectOpts = typeof connect === 'function' ? undefined : connect
+    const tlsOpts = typeof tls === 'object' ? tls : undefined
+
+    this[kNoProxyAgent] = new Agent(
+      requestTls && typeof connect !== 'function'
+        ? { ...agentOpts, connect: { ...requestTls, ...connect } }
+        : agentOpts
+    )
+
+    const proxyOpts = connectOpts || tlsOpts
+      ? { ...agentOpts, requestTls: { ...tlsOpts, ...requestTls, ...connectOpts } }
+      : agentOpts
 
     const HTTP_PROXY = httpProxy ?? process.env.http_proxy ?? process.env.HTTP_PROXY
     if (HTTP_PROXY) {
-      this[kHttpProxyAgent] = new ProxyAgent({ ...agentOpts, uri: HTTP_PROXY })
+      this[kHttpProxyAgent] = new ProxyAgent({ ...proxyOpts, uri: HTTP_PROXY })
     } else {
       this[kHttpProxyAgent] = this[kNoProxyAgent]
     }
 
     const HTTPS_PROXY = httpsProxy ?? process.env.https_proxy ?? process.env.HTTPS_PROXY
     if (HTTPS_PROXY) {
-      this[kHttpsProxyAgent] = new ProxyAgent({ ...agentOpts, uri: HTTPS_PROXY })
+      this[kHttpsProxyAgent] = new ProxyAgent({ ...proxyOpts, uri: HTTPS_PROXY })
     } else {
       this[kHttpsProxyAgent] = this[kHttpProxyAgent]
     }
@@ -31500,7 +31618,10 @@ class ProxyAgent extends DispatcherBase {
       : []
     this[kRequestTls] = opts.requestTls
     this[kProxyTls] = opts.proxyTls
-    this[kProxyHeaders] = opts.headers || {}
+    // Copy the caller's headers: proxy-authorization is added below, and it
+    // must not leak into an object the caller shares with other agents (such
+    // as the HTTP and HTTPS proxies of an EnvHttpProxyAgent) or requests.
+    this[kProxyHeaders] = { ...opts.headers }
     this[kTunnelProxy] = proxyTunnel
 
     if (opts.auth && opts.token) {
@@ -31717,6 +31838,9 @@ const globalDispatcher = Symbol.for('undici.globalDispatcher.1')
 const { InvalidArgumentError } = __nccwpck_require__(8707)
 const Agent = __nccwpck_require__(7405)
 
+// Fallback storage for when globalThis is not extensible (e.g. frozen)
+let fallbackDispatcher
+
 if (getGlobalDispatcher() === undefined) {
   setGlobalDispatcher(new Agent())
 }
@@ -31725,16 +31849,27 @@ function setGlobalDispatcher (agent) {
   if (!agent || typeof agent.dispatch !== 'function') {
     throw new InvalidArgumentError('Argument agent must implement Agent')
   }
-  Object.defineProperty(globalThis, globalDispatcher, {
-    value: agent,
-    writable: true,
-    enumerable: false,
-    configurable: false
-  })
+
+  try {
+    Object.defineProperty(globalThis, globalDispatcher, {
+      value: agent,
+      writable: true,
+      enumerable: false,
+      configurable: false
+    })
+  } catch (err) {
+    // globalThis is not extensible (e.g. Object.freeze(globalThis))
+    // Use fallback storage instead
+    if (err instanceof TypeError) {
+      fallbackDispatcher = agent
+      return
+    }
+    throw err
+  }
 }
 
 function getGlobalDispatcher () {
-  return globalThis[globalDispatcher]
+  return globalThis[globalDispatcher] ?? fallbackDispatcher
 }
 
 module.exports = {
@@ -31919,8 +32054,17 @@ class RedirectHandler {
     // Remove headers referring to the original URL.
     // By default it is Host only, unless it's a 303 (see below), which removes also all Content-* headers.
     // https://tools.ietf.org/html/rfc7231#section-6.4
-    this.opts.headers = cleanRequestHeaders(this.opts.headers, statusCode === 303, this.opts.origin !== origin)
+    // this.opts.origin may be a URL object or a non-canonical string, while
+    // origin is always URL.origin, so compare normalized origins.
+    const crossOrigin = !this.opts.origin || new URL(this.opts.origin).origin !== origin
+    this.opts.headers = cleanRequestHeaders(this.opts.headers, statusCode === 303, crossOrigin)
     this.opts.path = path
+    if (crossOrigin && this.opts.servername != null) {
+      // A TLS servername chosen for the original host must not be used to
+      // verify the certificate of another origin. Let the next request derive
+      // it from the new host instead.
+      this.opts.servername = null
+    }
     this.opts.origin = origin
     this.opts.maxRedirections = 0
     this.opts.query = null
@@ -48559,7 +48703,7 @@ const {
   kReceivedClose,
   kResponse
 } = __nccwpck_require__(1216)
-const { fireEvent, failWebsocketConnection, isClosing, isClosed, isEstablished, parseExtensions } = __nccwpck_require__(8625)
+const { fireEvent, failWebsocketConnection, isConnecting, isClosing, isClosed, isEstablished, parseExtensions } = __nccwpck_require__(8625)
 const { channels } = __nccwpck_require__(2414)
 const { CloseEvent } = __nccwpck_require__(5188)
 const { makeRequest } = __nccwpck_require__(9967)
@@ -48658,7 +48802,10 @@ function establishWebSocketConnection (url, protocols, client, ws, onEstablish, 
       // 1. If response is a network error or its status is not 101,
       //    fail the WebSocket connection.
       if (response.type === 'error' || response.status !== 101) {
-        failWebsocketConnection(ws, 'Received network error or non-101 status code.')
+        // close() aborts the fetch after it has already failed the connection.
+        if (isConnecting(ws)) {
+          failWebsocketConnection(ws, 'Received network error or non-101 status code.')
+        }
         return
       }
 
@@ -50227,7 +50374,7 @@ module.exports = {
 
 const { kReadyState, kController, kResponse, kBinaryType, kWebSocketURL } = __nccwpck_require__(1216)
 const { states, opcodes } = __nccwpck_require__(736)
-const { ErrorEvent, createFastMessageEvent } = __nccwpck_require__(5188)
+const { ErrorEvent, CloseEvent, createFastMessageEvent } = __nccwpck_require__(5188)
 const { isUtf8 } = __nccwpck_require__(4573)
 const { collectASequenceOfCodePointsFast, removeHTTPWhitespace } = __nccwpck_require__(1900)
 
@@ -50427,11 +50574,26 @@ function failWebsocketConnection (ws, reason) {
     response.socket.destroy()
   }
 
+  // A connection that was never established has no socket close listener,
+  // so the connection is closed here instead of in onSocketClose.
+  const wasConnecting = isConnecting(ws)
+
+  if (wasConnecting) {
+    ws[kReadyState] = states.CLOSED
+  }
+
   if (reason) {
     // TODO: process.nextTick
     fireEvent('error', ws, (type, init) => new ErrorEvent(type, init), {
       error: new Error(reason),
       message: reason
+    })
+  }
+
+  if (wasConnecting) {
+    fireEvent('close', ws, (type, init) => new CloseEvent(type, init), {
+      wasClean: false,
+      code: 1006
     })
   }
 }
